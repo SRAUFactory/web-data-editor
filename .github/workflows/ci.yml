@@ -2,9 +2,10 @@ name: CI
 
 on:
   push:
-    branches-ignore:
-      - master
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   ci:
@@ -12,36 +13,40 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version-file: .node-version
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+      - name: Go vet
+        run: go vet ./...
 
-      - name: Get pnpm store directory
-        id: pnpm-cache
-        run: echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
+      - name: Go test
+        run: go test -count=1 ./...
 
-      - name: Cache pnpm store
-        uses: actions/cache@v4
-        with:
-          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-store-
+      - name: Go vulnerability check
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
-      - name: Install Dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Build distribution and WASM
+        run: go run ./tools/build
 
-      - name: Lint
-        run: pnpm run lint
+      - name: Check no innerHTML in web/
+        run: |
+          if grep -rn "innerHTML" web/; then
+            echo "Error: innerHTML is forbidden in web/"
+            exit 1
+          fi
 
-      - name: Type check
-        run: pnpm run check
+      - name: Verify no package.json
+        run: test ! -f package.json
 
-      - name: Build
-        run: pnpm run build
+      - name: Run JS tests
+        run: node --test tests/js/*.test.mjs

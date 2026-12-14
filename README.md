@@ -1,67 +1,110 @@
 # web-data-editor
 
-Web-based data editing tool built with SvelteKit. Allows easy creation and editing of CSV/TSV/JSON data files.
+WebAssembly (Go) と素の HTML / CSS / JavaScript で構築された、ブラウザ完結型のデータ編集・変換 Web アプリケーションです。
+v2.0.0（TypeScript/SvelteKit）をベースに、v3.0.0 からは npm/フロントエンドフレームワーク依存を排除し、Go 標準ライブラリによる堅牢なパースと GitHub Pages への静的配信を実現しています。
 
-## Features
+AI エージェントで開発する場合は、[AGENTS.md](AGENTS.md) のルールに従ってください。
 
-- Create new csv/tsv/json data
-- Edit existing csv/tsv/json files
-  - Add/Delete rows and columns
-  - Edit cell values
-  - Convert between formats
-- Save and download edited data
-- Built-in user manual
+---
 
-## Developing
+## 目的
 
-Once you've created a project and installed dependencies with `pnpm install`, start a development server:
+- **依存関係ゼロの持続可能な運用**:
+  - npm などの外部パッケージマネージャーや頻繁なアップデート対応を不要にし、長期的なメンテナンスコストを最小化します。
+- **堅牢なデータ処理**:
+  - セル内改行や複雑なエスケープシーケンスを含む CSV/TSV を、Go の `encoding/csv` 等の標準ライブラリを用いて正確に処理します。
+- **GitHub Pages での完全動作**:
+  - バックエンドサーバーを必要とせず、すべての処理がクライアントブラウザ上の WebAssembly (WASM) で完結します。
 
-```sh
-pnpm run dev
+---
 
-# or start the server and open the app in a new browser tab
-pnpm run dev -- --open
+## 主な機能
+
+- **新規作成**: 指定した行数・列数 (1〜50) の空テーブル作成
+- **ファイル読み込み**: CSV / TSV / JSON のパースおよびテーブル展開
+- **テーブル編集**:
+  - 各セルの直接編集
+  - 行・列の挿入 (前後)、削除、連番採番、複製コピー
+- **ファイル保存・変換**:
+  - CSV / TSV / JSON / Markdown 形式でのエクスポート・ダウンロード
+  - 改行コード (LF / CRLF / CR) の選択
+  - Markdown のクリップボードコピー
+- **組み込みマニュアル**: 操作方法の確認
+
+---
+
+## ディレクトリ構成
+
+```
+.
+├── cmd/
+│   └── wasm/           # Go WebAssembly エントリポイント (syscall/js)
+├── internal/
+│   ├── format/         # CSV / TSV / JSON / Markdown のフォーマッタ・パーサー
+│   └── table/          # 二次元配列テーブルデータ構造・操作ロジック
+├── web/                # 静的 Web アセット (HTML, CSS, JS, wasm_exec.js)
+├── tools/              # ビルド・ユーティリティスクリプト (マニュアルHTML変換等)
+├── testdata/           # 各種形式のテスト用サンプルデータ
+└── docs/
+    └── spec/           # 仕様駆動開発 (SDD) 仕様書
+        ├── build.md             # ビルドツールと配信物仕様
+        ├── features.md          # 機能一覧・UI挙動仕様
+        └── wasm_js_boundary.md  # Go WASM - JS 境界インターフェース仕様
 ```
 
-## Deployment
+---
 
-This project is automatically deployed to GitHub Pages using GitHub Actions.
+## 開発手順
 
-### Development Setup
+### 必要な環境
+- `go.mod` に記載のバージョン以上
 
-1. Install dependencies:
+### 配信物のビルド
+リポジトリのルートで以下を実行すると、マニュアル HTML 生成・WASM ビルド・`wasm_exec.js` コピー・配信物チェック・サイズ計測が一括で行われます（詳細は [docs/spec/build.md](docs/spec/build.md)）。
+```bash
+go run ./tools/build
+```
+
+<details>
+<summary>内訳（個別コマンド）</summary>
 
 ```bash
-pnpm install
+# 1. マニュアル HTML の生成
+go run ./tools/gen-manual -out web/manual.html
+
+# 2. WASM バイナリのビルド
+GOOS=js GOARCH=wasm go build -trimpath "-ldflags=-s -w" -o web/main.wasm ./cmd/wasm
+
+# 3. Go バージョンに一致する wasm_exec.js をコピー
+cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" web/
 ```
 
-> If you use `asdf`, make sure the `pnpm` plugin is installed and then run `asdf install`.
+</details>
 
-2. Start development server:
-
+### ローカルサーバーの起動
+ローカルで静的ファイルサーバーを起動して確認します (例: Python または Go)。
 ```bash
-pnpm run dev
+# Python の場合
+python3 -m http.server 8080 --directory web
+
+# ブラウザでアクセス
+open http://localhost:8080
 ```
 
-### Production Build
-
-To create and preview a production build locally:
-
+### テスト実行
 ```bash
-npm run build
-npm run preview
+go test ./...
 ```
 
-### GitHub Pages Deployment
+---
 
-The project is automatically deployed to GitHub Pages when changes are pushed to the `master` branch. The deployment process:
+## デプロイ手順 (GitHub Pages)
 
-1. Builds the project using `adapter-static`
-2. Deploys to GitHub Pages via GitHub Actions
-3. Available at: https://sraufactory.github.io/web-data-editor/
+GitHub Actions を通じて `master` ブランチへのプッシュ時に自動デプロイされます。
 
-To manually trigger a deployment:
-
-1. Go to Actions tab in GitHub
-2. Select "Deploy to GitHub Pages" workflow
-3. Click "Run workflow"
+1. **Build**:
+   - Go 環境のセットアップ
+   - `go run ./tools/build` による `web/` 配信物一式の生成（`manual.html`、`main.wasm`、`wasm_exec.js`）および検証
+2. **Deploy**:
+   - `actions/upload-pages-artifact` により `web/` をアップロード
+   - `actions/deploy-pages` により GitHub Pages へ配信
