@@ -113,8 +113,31 @@ func TestParseJSON(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if len(got) != 2 || len(got[0]) != 2 {
-			t.Fatalf("unexpected dims: %v", got)
+		expected := [][]string{
+			{"col1", "col2"},
+			{"val1", "val2"},
+			{"val3", "val4"},
+		}
+		if !reflect.DeepEqual(got, expected) {
+			t.Errorf("got %v, want %v", got, expected)
+		}
+	})
+
+	t.Run("Array of Objects preserves key appearance order and header row", func(t *testing.T) {
+		input := `[{"e":"5","b":"2","d":"4","a":"1","c":"3"},{"c":"30","f":"60","a":"10"}]`
+		expected := [][]string{
+			{"e", "b", "d", "a", "c", "f"},
+			{"5", "2", "4", "1", "3", ""},
+			{"", "", "", "10", "30", "60"},
+		}
+		for i := 0; i < 50; i++ {
+			got, err := ParseJSON(input)
+			if err != nil {
+				t.Fatalf("iteration %d: unexpected error: %v", i, err)
+			}
+			if !reflect.DeepEqual(got, expected) {
+				t.Fatalf("iteration %d: got %v, want %v", i, got, expected)
+			}
 		}
 	})
 

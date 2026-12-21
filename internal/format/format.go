@@ -139,11 +139,97 @@ func ParseJSON(content string) ([][]string, error) {
 		return nil, fmt.Errorf("JSON parse error: %w", err)
 	}
 
+	if rawSlice, ok := raw.([]interface{}); ok && len(rawSlice) > 0 {
+		if _, isObj := rawSlice[0].(map[string]interface{}); isObj {
+			rows, err := parseOrderedObjectArray(trimmed)
+			if err != nil {
+				return nil, err
+			}
+			return normalizeRect(rows), nil
+		}
+	}
+
 	rows, err := parseJSONValue(raw)
 	if err != nil {
 		return nil, err
 	}
 	return normalizeRect(rows), nil
+}
+
+// parseOrderedObjectArray decodes a JSON array of objects while preserving key appearance order
+// and emits the collected keys as row 0 (header row).
+func parseOrderedObjectArray(trimmed string) ([][]string, error) {
+	dec := json.NewDecoder(strings.NewReader(trimmed))
+	dec.UseNumber()
+
+	tok, err := dec.Token()
+	if err != nil {
+		return nil, fmt.Errorf("JSON parse error: %w", err)
+	}
+	if delim, ok := tok.(json.Delim); !ok || delim != '[' {
+		return nil, fmt.Errorf("JSON parse error: expected '['")
+	}
+
+	keys := make([]string, 0)
+	keySet := make(map[string]bool)
+	objects := make([]map[string]string, 0)
+
+	for dec.More() {
+		tok, err := dec.Token()
+		if err != nil {
+			return nil, fmt.Errorf("JSON parse error: %w", err)
+		}
+		if delim, ok := tok.(json.Delim); ok && delim == '{' {
+			obj := make(map[string]string)
+			for dec.More() {
+				keyTok, err := dec.Token()
+				if err != nil {
+					return nil, fmt.Errorf("JSON parse error: %w", err)
+				}
+				key, ok := keyTok.(string)
+				if !ok {
+					return nil, fmt.Errorf("JSON parse error: expected object key string")
+				}
+				if !keySet[key] {
+					keySet[key] = true
+					keys = append(keys, key)
+				}
+				var val interface{}
+				if err := dec.Decode(&val); err != nil {
+					return nil, fmt.Errorf("JSON parse error: %w", err)
+				}
+				obj[key] = stringifyVal(val)
+			}
+			// Consume closing '}'
+			if _, err := dec.Token(); err != nil {
+				return nil, fmt.Errorf("JSON parse error: %w", err)
+			}
+			objects = append(objects, obj)
+		} else {
+			// Non-object element inside array; keep as empty row
+			objects = append(objects, nil)
+		}
+	}
+
+	// Consume closing ']'
+	if _, err := dec.Token(); err != nil {
+		return nil, fmt.Errorf("JSON parse error: %w", err)
+	}
+
+	result := make([][]string, 0, len(objects)+1)
+	header := make([]string, len(keys))
+	copy(header, keys)
+	result = append(result, header)
+	for _, obj := range objects {
+		row := make([]string, len(keys))
+		for j, k := range keys {
+			if v, exists := obj[k]; exists {
+				row[j] = v
+			}
+		}
+		result = append(result, row)
+	}
+	return result, nil
 }
 
 func stringifyVal(val interface{}) string {
