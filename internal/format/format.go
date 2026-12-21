@@ -62,6 +62,27 @@ func ParseData(content string, fileType FileType) ([][]string, error) {
 	}
 }
 
+// normalizeRect pads shorter rows with empty strings so all rows share the maximum column count.
+func normalizeRect(rows [][]string) [][]string {
+	maxCols := 0
+	for _, row := range rows {
+		if len(row) > maxCols {
+			maxCols = len(row)
+		}
+	}
+	if maxCols == 0 {
+		return rows
+	}
+	for i, row := range rows {
+		if len(row) < maxCols {
+			padded := make([]string, maxCols)
+			copy(padded, row)
+			rows[i] = padded
+		}
+	}
+	return rows
+}
+
 // ParseCSV parses CSV text using standard encoding/csv.
 // It normalizes line endings so that CR/CRLF/LF are all handled properly.
 func ParseCSV(content string) ([][]string, error) {
@@ -77,7 +98,7 @@ func ParseCSV(content string) ([][]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("CSV parse error: %w", err)
 	}
-	return records, nil
+	return normalizeRect(records), nil
 }
 
 // ParseTSV parses TSV text.
@@ -95,7 +116,7 @@ func ParseTSV(content string) ([][]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("TSV parse error: %w", err)
 	}
-	return records, nil
+	return normalizeRect(records), nil
 }
 
 // ParseJSON parses JSON input.
@@ -118,7 +139,11 @@ func ParseJSON(content string) ([][]string, error) {
 		return nil, fmt.Errorf("JSON parse error: %w", err)
 	}
 
-	return parseJSONValue(raw)
+	rows, err := parseJSONValue(raw)
+	if err != nil {
+		return nil, err
+	}
+	return normalizeRect(rows), nil
 }
 
 func stringifyVal(val interface{}) string {

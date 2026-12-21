@@ -26,13 +26,20 @@ func New(rowCount, colCount int) *Table {
 }
 
 // FromRows creates a new Table from an existing 2D slice, copying all cells.
+// Shorter rows are padded with empty strings to match the maximum column count.
 func FromRows(rows [][]string) *Table {
 	if rows == nil {
 		return &Table{Rows: [][]string{}}
 	}
+	maxCols := 0
+	for _, r := range rows {
+		if len(r) > maxCols {
+			maxCols = len(r)
+		}
+	}
 	newRows := make([][]string, len(rows))
 	for i, r := range rows {
-		newRows[i] = make([]string, len(r))
+		newRows[i] = make([]string, maxCols)
 		copy(newRows[i], r)
 	}
 	return &Table{Rows: newRows}

@@ -36,6 +36,52 @@ func TestParseCSV_MultilineCells(t *testing.T) {
 	}
 }
 
+func TestParse_JaggedRowsNormalized(t *testing.T) {
+	tests := []struct {
+		name     string
+		fileType FileType
+		input    string
+		want     [][]string
+	}{
+		{
+			name:     "CSV shorter second row",
+			fileType: TypeCSV,
+			input:    "a,b,c\nd,e\n",
+			want:     [][]string{{"a", "b", "c"}, {"d", "e", ""}},
+		},
+		{
+			name:     "CSV longer second row",
+			fileType: TypeCSV,
+			input:    "a,b\nc,d,e\n",
+			want:     [][]string{{"a", "b", ""}, {"c", "d", "e"}},
+		},
+		{
+			name:     "TSV shorter second row",
+			fileType: TypeTSV,
+			input:    "a\tb\tc\nd\te",
+			want:     [][]string{{"a", "b", "c"}, {"d", "e", ""}},
+		},
+		{
+			name:     "JSON jagged array of arrays",
+			fileType: TypeJSON,
+			input:    `[["a", "b"], ["c", "d", "e"]]`,
+			want:     [][]string{{"a", "b", ""}, {"c", "d", "e"}},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseData(tt.input, tt.fileType)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestParseTSV(t *testing.T) {
 	input := "a\tb\tc\n1\t2\t3"
 	got, err := ParseTSV(input)
