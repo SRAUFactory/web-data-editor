@@ -1,39 +1,65 @@
- # web-data-editor
- It is a web application of data editing tool.
- Since it works only with HTML, JavaScript, AngularJS, it works easily with rental server etc.
+# web-data-editor
 
+A browser-based data editing tool for CSV, TSV, JSON, and Markdown tables.
+It runs entirely in the browser using Go WebAssembly (WASM) with plain HTML, CSS, and JavaScript (no external frameworks or server-side processing required).
 
- ## feature
- * Create new csv/tsv/json data
- * Editing csv/tsv/json file
-   * Add/Delete row and column
-   * Change to the value
-   * Convert to data form
- * Save and download edited csv/tsv/json data
+## feature
 
- ## How to use
- ### Deploy
- Just deploy the project to the document root of the web server such as Apache.
- Installation of the library is unnecessary.
+* Create new empty tables (1–50 rows × 1–50 columns)
+* Load and parse CSV / TSV / JSON files (`LF` / `CR+LF` / `CR` line endings)
+* Edit table data directly in the browser
+  * Edit cell values
+  * Insert / delete rows and columns (`＋` / `-`)
+  * Assign sequential numbers to a row or column (`N`)
+  * Duplicate a row or column (`C`)
+* Convert and save edited data as CSV / TSV / JSON / Markdown (`LF` / `CR+LF` / `CR` line endings)
+* Copy generated Markdown table text directly to the clipboard
+* View the built-in manual
 
- ### Create new data
- 1. Click the link of `新規作成`
- 2. In the displayed Modal, select the number of rows and columns
- 3. Click the button of `作成`
- 4. A new data format is displayed on the screen
+## How to use
 
+### Create new data
 
- ### Editing from the file
- 1. Click the link of `ファイルから開く`.
- 2. In the displayed Modal, select file format
- 3. Select file from the file tag on the screen
- 4. The data is loaded on the screen and the input form for editing is displayed
+1. Click the `新規作成` button in the header
+2. In the form, select the number of rows and columns (1–50)
+3. Click the `新規作成` button inside the form
+4. A new empty table is displayed on the screen
 
- ### Clear edited data
- 1. Click the link of `クリア`
+### Editing from the file
 
- ### Save and download to edited data
- 1. Click the link of `保存`
- 2. In the displayed Modal, select file format
- 3. Click the button of `保存` in the modal
- 4. you can download the contents of the file edited on the screen
+1. Click the `ファイル読み込み` button in the header
+2. Select the file format (`CSV` / `TSV` / `JSON`)
+3. Select the line ending (`LF` / `CR+LF` / `CR`; disabled for `JSON`)
+4. Select a file from the file input
+5. Click the `読み込み` button
+6. The data is loaded into the editable table on the screen
+
+### Row and column operations
+
+* Each column header provides buttons to:
+  * `＋` : Insert a new empty column (left of column 1, or right of the target column)
+  * `-` : Delete the target column (at least 1 column is always kept)
+  * `N` : Fill sequential numbers (`1, 2, 3, ...`) from top to bottom
+  * `C` : Duplicate the target column immediately to its right
+* The right end of each row (`行操作`) provides the same buttons for rows:
+  * `＋` : Insert a new empty row (above row 1, or below the target row)
+  * `-` : Delete the target row (at least 1 row is always kept)
+  * `N` : Fill sequential numbers (`1, 2, 3, ...`) from left to right
+  * `C` : Duplicate the target row immediately below
+
+### Clear edited data
+
+1. Click the `クリア` button in the header
+2. Confirm in the dialog to clear all table data
+
+### Save and download to edited data
+
+1. Click the `保存` button in the header (enabled when table data exists)
+2. Select the file format (`CSV` / `TSV` / `JSON` / `Markdown`)
+3. Select the line ending (`LF` / `CR+LF` / `CR`; disabled for `JSON`)
+4. Click `保存 (ダウンロード)` to download the file
+   * When `Markdown` is selected, row 1 is exported as the header row, and you can also click `クリップボードにコピー` to copy the formatted Markdown table
+
+### View manual
+
+1. Click the `マニュアル` button in the header to toggle the built-in manual view

@@ -138,6 +138,10 @@ func ParseJSON(content string) ([][]string, error) {
 	if err := dec.Decode(&raw); err != nil {
 		return nil, fmt.Errorf("JSON parse error: %w", err)
 	}
+	var trailing interface{}
+	if err := dec.Decode(&trailing); err != io.EOF {
+		return nil, fmt.Errorf("JSON parse error: unexpected trailing data")
+	}
 
 	if rawSlice, ok := raw.([]interface{}); ok && len(rawSlice) > 0 {
 		if _, isObj := rawSlice[0].(map[string]interface{}); isObj {
@@ -243,6 +247,11 @@ func stringifyVal(val interface{}) string {
 		return v.String()
 	case json.Number:
 		return v.String()
+	case map[string]interface{}, []interface{}:
+		if b, err := json.Marshal(v); err == nil {
+			return string(b)
+		}
+		return fmt.Sprintf("%v", v)
 	default:
 		return fmt.Sprintf("%v", v)
 	}
@@ -342,6 +351,14 @@ func serializeDelimited(rows [][]string, comma rune, lineEnding LineEnding, keep
 	w := csv.NewWriter(&buf)
 	w.Comma = comma
 	for _, row := range rows {
+		if comma == ',' && len(row) == 1 && row[0] == "" {
+			w.Flush()
+			if err := w.Error(); err != nil {
+				return "", err
+			}
+			buf.WriteString("\"\"\n")
+			continue
+		}
 		if err := w.Write(row); err != nil {
 			return "", err
 		}

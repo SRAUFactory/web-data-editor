@@ -164,6 +164,56 @@ func TestParseJSON(t *testing.T) {
 			t.Errorf("got %v, want %v", got, expected)
 		}
 	})
+
+	t.Run("Nested object and array values are JSON strings", func(t *testing.T) {
+		input := `[[{"a":1},[1,2]]]`
+		got, err := ParseJSON(input)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		expected := [][]string{{`{"a":1}`, `[1,2]`}}
+		if !reflect.DeepEqual(got, expected) {
+			t.Errorf("got %v, want %v", got, expected)
+		}
+	})
+
+	t.Run("Trailing garbage returns error", func(t *testing.T) {
+		if _, err := ParseJSON(`[["a"]] xyz`); err == nil {
+			t.Fatalf("expected error for trailing data, got nil")
+		}
+	})
+}
+
+func TestSerializeCSV_SingleEmptyColumnRoundtrip(t *testing.T) {
+	tests := []struct {
+		name string
+		rows [][]string
+	}{
+		{
+			name: "all empty 3x1",
+			rows: [][]string{{""}, {""}, {""}},
+		},
+		{
+			name: "empty middle row in 1 col",
+			rows: [][]string{{"h"}, {""}, {"x"}},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			out, err := SerializeCSV(tt.rows, LF)
+			if err != nil {
+				t.Fatalf("SerializeCSV error: %v", err)
+			}
+			got, err := ParseCSV(out)
+			if err != nil {
+				t.Fatalf("ParseCSV error: %v", err)
+			}
+			if !reflect.DeepEqual(got, tt.rows) {
+				t.Errorf("roundtrip failed: got %q (from %q), want %q", got, out, tt.rows)
+			}
+		})
+	}
 }
 
 func TestSerializeCSV(t *testing.T) {
