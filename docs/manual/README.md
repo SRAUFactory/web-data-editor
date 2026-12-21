@@ -58,7 +58,8 @@ It runs entirely in the browser using Go WebAssembly (WASM) with plain HTML, CSS
 2. Select the file format (`CSV` / `TSV` / `JSON` / `Markdown`)
 3. Select the line ending (`LF` / `CR+LF` / `CR`; disabled for `JSON`)
 4. Click `保存 (ダウンロード)` to download the file
-   * When `Markdown` is selected, row 1 is exported as the header row, and you can also click `クリップボードにコピー` to copy the formatted Markdown table
+
+Note: When `Markdown` is selected, row 1 is exported as the header row, and you can also click `クリップボードにコピー` to copy the formatted Markdown table.
 
 ### View manual
 

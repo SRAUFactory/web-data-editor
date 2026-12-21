@@ -165,13 +165,33 @@ func TestParseJSON(t *testing.T) {
 		}
 	})
 
-	t.Run("Nested object and array values are JSON strings", func(t *testing.T) {
-		input := `[[{"a":1},[1,2]]]`
+	t.Run("Array of Objects with mixed array element preserves subsequent rows", func(t *testing.T) {
+		input := `[{"a":1},[10,20],{"a":3}]`
+		expected := [][]string{
+			{"a"},
+			{"1"},
+			{""},
+			{"3"},
+		}
 		got, err := ParseJSON(input)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		expected := [][]string{{`{"a":1}`, `[1,2]`}}
+		if !reflect.DeepEqual(got, expected) {
+			t.Errorf("got %v, want %v", got, expected)
+		}
+	})
+
+	t.Run("Nested object and array values are JSON strings without HTML escaping", func(t *testing.T) {
+		input := `[{"x":{"z":"<b>&","a":1},"y":[1,2]}]`
+		got, err := ParseJSON(input)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		expected := [][]string{
+			{"x", "y"},
+			{`{"a":1,"z":"<b>&"}`, `[1,2]`},
+		}
 		if !reflect.DeepEqual(got, expected) {
 			t.Errorf("got %v, want %v", got, expected)
 		}
@@ -249,18 +269,45 @@ func TestSerializeCSV(t *testing.T) {
 			t.Errorf("expected CRLF line endings, got: %q", out)
 		}
 	})
+	t.Run("trailing newline for all line endings", func(t *testing.T) {
+		simple := [][]string{{"a", "b"}, {"c", "d"}}
+		for _, tc := range []struct {
+			le   LineEnding
+			want string
+		}{
+			{LF, "a,b\nc,d\n"},
+			{CRLF, "a,b\r\nc,d\r\n"},
+			{CR, "a,b\rc,d\r"},
+		} {
+			out, err := SerializeCSV(simple, tc.le)
+			if err != nil {
+				t.Fatalf("SerializeCSV(%s) error: %v", tc.le, err)
+			}
+			if out != tc.want {
+				t.Errorf("SerializeCSV(%s) = %q, want %q", tc.le, out, tc.want)
+			}
+		}
+	})
 }
 
 func TestSerializeTSV(t *testing.T) {
-	t.Run("basic", func(t *testing.T) {
+	t.Run("basic and trailing newline for all line endings", func(t *testing.T) {
 		rows := [][]string{{"a", "b"}, {"c", "d"}}
-		out, err := SerializeTSV(rows, LF)
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		expected := "a\tb\nc\td"
-		if out != expected {
-			t.Errorf("got %q, want %q", out, expected)
+		for _, tc := range []struct {
+			le   LineEnding
+			want string
+		}{
+			{LF, "a\tb\nc\td\n"},
+			{CRLF, "a\tb\r\nc\td\r\n"},
+			{CR, "a\tb\rc\td\r"},
+		} {
+			out, err := SerializeTSV(rows, tc.le)
+			if err != nil {
+				t.Fatalf("SerializeTSV(%s) unexpected error: %v", tc.le, err)
+			}
+			if out != tc.want {
+				t.Errorf("SerializeTSV(%s) = %q, want %q", tc.le, out, tc.want)
+			}
 		}
 	})
 

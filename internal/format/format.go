@@ -179,14 +179,20 @@ func parseOrderedObjectArray(trimmed string) ([][]string, error) {
 	objects := make([]map[string]string, 0)
 
 	for dec.More() {
-		tok, err := dec.Token()
-		if err != nil {
+		var rawElem json.RawMessage
+		if err := dec.Decode(&rawElem); err != nil {
 			return nil, fmt.Errorf("JSON parse error: %w", err)
 		}
-		if delim, ok := tok.(json.Delim); ok && delim == '{' {
+		trimmedElem := bytes.TrimSpace(rawElem)
+		if len(trimmedElem) > 0 && trimmedElem[0] == '{' {
+			elemDec := json.NewDecoder(bytes.NewReader(trimmedElem))
+			elemDec.UseNumber()
+			if _, err := elemDec.Token(); err != nil {
+				return nil, fmt.Errorf("JSON parse error: %w", err)
+			}
 			obj := make(map[string]string)
-			for dec.More() {
-				keyTok, err := dec.Token()
+			for elemDec.More() {
+				keyTok, err := elemDec.Token()
 				if err != nil {
 					return nil, fmt.Errorf("JSON parse error: %w", err)
 				}
@@ -199,13 +205,13 @@ func parseOrderedObjectArray(trimmed string) ([][]string, error) {
 					keys = append(keys, key)
 				}
 				var val interface{}
-				if err := dec.Decode(&val); err != nil {
+				if err := elemDec.Decode(&val); err != nil {
 					return nil, fmt.Errorf("JSON parse error: %w", err)
 				}
 				obj[key] = stringifyVal(val)
 			}
 			// Consume closing '}'
-			if _, err := dec.Token(); err != nil {
+			if _, err := elemDec.Token(); err != nil {
 				return nil, fmt.Errorf("JSON parse error: %w", err)
 			}
 			objects = append(objects, obj)
@@ -248,8 +254,11 @@ func stringifyVal(val interface{}) string {
 	case json.Number:
 		return v.String()
 	case map[string]interface{}, []interface{}:
-		if b, err := json.Marshal(v); err == nil {
-			return string(b)
+		var buf bytes.Buffer
+		enc := json.NewEncoder(&buf)
+		enc.SetEscapeHTML(false)
+		if err := enc.Encode(v); err == nil {
+			return strings.TrimSuffix(buf.String(), "\n")
 		}
 		return fmt.Sprintf("%v", v)
 	default:
@@ -343,7 +352,8 @@ func SerializeData(rows [][]string, fileType FileType, lineEnding LineEnding) (s
 }
 
 // serializeDelimited serializes rows using encoding/csv with the given delimiter and line terminator.
-func serializeDelimited(rows [][]string, comma rune, lineEnding LineEnding, keepTrailingNewline bool) (string, error) {
+// Both CSV and TSV outputs include a trailing newline using the specified lineEnding.
+func serializeDelimited(rows [][]string, comma rune, lineEnding LineEnding) (string, error) {
 	if len(rows) == 0 {
 		return "", nil
 	}
@@ -370,7 +380,7 @@ func serializeDelimited(rows [][]string, comma rune, lineEnding LineEnding, keep
 
 	// encoding/csv writes \n as line endings. If CRLF or CR is requested, convert.
 	s := buf.String()
-	hasTrailingNewline := keepTrailingNewline && strings.HasSuffix(s, "\n")
+	hasTrailingNewline := strings.HasSuffix(s, "\n")
 	trimmed := strings.TrimSuffix(s, "\n")
 	if lineEnding == CRLF {
 		trimmed = strings.ReplaceAll(trimmed, "\n", "\r\n")
@@ -390,12 +400,12 @@ func serializeDelimited(rows [][]string, comma rune, lineEnding LineEnding, keep
 
 // SerializeCSV serializes rows to CSV using encoding/csv and custom line terminator.
 func SerializeCSV(rows [][]string, lineEnding LineEnding) (string, error) {
-	return serializeDelimited(rows, ',', lineEnding, true)
+	return serializeDelimited(rows, ',', lineEnding)
 }
 
 // SerializeTSV serializes rows to TSV using encoding/csv with tab delimiter and custom line terminator.
 func SerializeTSV(rows [][]string, lineEnding LineEnding) (string, error) {
-	return serializeDelimited(rows, '\t', lineEnding, false)
+	return serializeDelimited(rows, '\t', lineEnding)
 }
 
 // SerializeJSON serializes rows to JSON string (2D array format).
