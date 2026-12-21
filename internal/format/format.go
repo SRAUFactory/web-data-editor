@@ -247,13 +247,14 @@ func SerializeData(rows [][]string, fileType FileType, lineEnding LineEnding) (s
 	}
 }
 
-// SerializeCSV serializes rows to CSV using encoding/csv and custom line terminator.
-func SerializeCSV(rows [][]string, lineEnding LineEnding) (string, error) {
+// serializeDelimited serializes rows using encoding/csv with the given delimiter and line terminator.
+func serializeDelimited(rows [][]string, comma rune, lineEnding LineEnding, keepTrailingNewline bool) (string, error) {
 	if len(rows) == 0 {
 		return "", nil
 	}
 	var buf bytes.Buffer
 	w := csv.NewWriter(&buf)
+	w.Comma = comma
 	for _, row := range rows {
 		if err := w.Write(row); err != nil {
 			return "", err
@@ -266,11 +267,9 @@ func SerializeCSV(rows [][]string, lineEnding LineEnding) (string, error) {
 
 	// encoding/csv writes \n as line endings. If CRLF or CR is requested, convert.
 	s := buf.String()
-	// Strip the trailing \n if present for precise joining
-	hasTrailingNewline := strings.HasSuffix(s, "\n")
+	hasTrailingNewline := keepTrailingNewline && strings.HasSuffix(s, "\n")
 	trimmed := strings.TrimSuffix(s, "\n")
 	if lineEnding == CRLF {
-		// Replace standard \n with \r\n
 		trimmed = strings.ReplaceAll(trimmed, "\n", "\r\n")
 		if hasTrailingNewline {
 			trimmed += "\r\n"
@@ -280,21 +279,20 @@ func SerializeCSV(rows [][]string, lineEnding LineEnding) (string, error) {
 		if hasTrailingNewline {
 			trimmed += "\r"
 		}
+	} else if hasTrailingNewline {
+		trimmed += "\n"
 	}
 	return trimmed, nil
 }
 
-// SerializeTSV serializes rows to TSV using custom line terminator.
+// SerializeCSV serializes rows to CSV using encoding/csv and custom line terminator.
+func SerializeCSV(rows [][]string, lineEnding LineEnding) (string, error) {
+	return serializeDelimited(rows, ',', lineEnding, true)
+}
+
+// SerializeTSV serializes rows to TSV using encoding/csv with tab delimiter and custom line terminator.
 func SerializeTSV(rows [][]string, lineEnding LineEnding) (string, error) {
-	if len(rows) == 0 {
-		return "", nil
-	}
-	sep := lineEnding.Separator()
-	lines := make([]string, len(rows))
-	for i, row := range rows {
-		lines[i] = strings.Join(row, "\t")
-	}
-	return strings.Join(lines, sep), nil
+	return serializeDelimited(rows, '\t', lineEnding, false)
 }
 
 // SerializeJSON serializes rows to JSON string (2D array format).

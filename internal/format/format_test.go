@@ -179,15 +179,39 @@ func TestSerializeCSV(t *testing.T) {
 }
 
 func TestSerializeTSV(t *testing.T) {
-	rows := [][]string{{"a", "b"}, {"c", "d"}}
-	out, err := SerializeTSV(rows, LF)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	expected := "a\tb\nc\td"
-	if out != expected {
-		t.Errorf("got %q, want %q", out, expected)
-	}
+	t.Run("basic", func(t *testing.T) {
+		rows := [][]string{{"a", "b"}, {"c", "d"}}
+		out, err := SerializeTSV(rows, LF)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		expected := "a\tb\nc\td"
+		if out != expected {
+			t.Errorf("got %q, want %q", out, expected)
+		}
+	})
+
+	t.Run("roundtrip with tab newline and quotes", func(t *testing.T) {
+		rows := [][]string{
+			{`"x" y`, "a\tb"},
+			{"multi\nline", "z"},
+		}
+		for _, le := range []LineEnding{LF, CRLF, CR} {
+			t.Run(string(le), func(t *testing.T) {
+				out, err := SerializeTSV(rows, le)
+				if err != nil {
+					t.Fatalf("SerializeTSV error: %v", err)
+				}
+				parsed, err := ParseTSV(out)
+				if err != nil {
+					t.Fatalf("ParseTSV error: %v", err)
+				}
+				if !reflect.DeepEqual(parsed, rows) {
+					t.Errorf("roundtrip failed for %s: got %q, want %q", le, parsed, rows)
+				}
+			})
+		}
+	})
 }
 
 func TestSerializeMarkdown(t *testing.T) {
