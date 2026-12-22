@@ -192,6 +192,7 @@ function renderLoadForm() {
 		{
 			onChange: (e) => {
 				state.loadForm.fileType = e.target.value;
+				state.loadForm.file = null;
 				renderForm();
 			}
 		},

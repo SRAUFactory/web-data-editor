@@ -62,13 +62,19 @@ export async function initWasm(wasmUrl = './main.wasm', { timeoutMs = 10000 } = 
 	}
 
 	const readyPromise = new Promise((resolve, reject) => {
+		let settled = false;
+
 		const timer = setTimeout(() => {
+			if (settled) return;
+			settled = true;
 			reject(new Error('WASM の初期化がタイムアウトしました'));
 		}, timeoutMs);
 
 		const finish = () => {
-			clearTimeout(timer);
+			if (settled) return;
 			if (globalThis.WebDataEditor) {
+				settled = true;
+				clearTimeout(timer);
 				resolve(globalThis.WebDataEditor);
 			}
 		};
@@ -78,6 +84,7 @@ export async function initWasm(wasmUrl = './main.wasm', { timeoutMs = 10000 } = 
 		}
 
 		const poll = () => {
+			if (settled) return;
 			if (globalThis.WebDataEditor) {
 				finish();
 			} else {

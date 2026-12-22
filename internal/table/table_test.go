@@ -202,3 +202,58 @@ func TestApplyOperation(t *testing.T) {
 		t.Fatalf("expected error for unknown action, got nil")
 	}
 }
+
+func TestJaggedRowsOperations(t *testing.T) {
+	tests := []struct {
+		name   string
+		action string
+		index  int
+		pos    Position
+		want   [][]string
+	}{
+		{
+			name:   "deleteCol on column beyond shorter row length",
+			action: "deleteCol",
+			index:  2,
+			want:   [][]string{{"a", "b"}, {"d", "e"}},
+		},
+		{
+			name:   "insertCol after column beyond shorter row length",
+			action: "insertCol",
+			index:  2,
+			pos:    PositionAfter,
+			want:   [][]string{{"a", "b", "c", ""}, {"d", "e", "", ""}},
+		},
+		{
+			name:   "assignCol on column beyond shorter row length",
+			action: "assignCol",
+			index:  2,
+			want:   [][]string{{"a", "b", "1"}, {"d", "e", "2"}},
+		},
+		{
+			name:   "copyCol on column beyond shorter row length",
+			action: "copyCol",
+			index:  2,
+			want:   [][]string{{"a", "b", "c", "c"}, {"d", "e", "", ""}},
+		},
+		{
+			name:   "insertRow keeps max column count",
+			action: "insertRow",
+			index:  1,
+			pos:    PositionAfter,
+			want:   [][]string{{"a", "b", "c"}, {"d", "e", ""}, {"", "", ""}},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tbl := FromRows([][]string{{"a", "b", "c"}, {"d", "e"}})
+			if err := tbl.ApplyOperation(tt.action, tt.index, tt.pos); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if !reflect.DeepEqual(tbl.Rows, tt.want) {
+				t.Errorf("got %v, want %v", tbl.Rows, tt.want)
+			}
+		})
+	}
+}

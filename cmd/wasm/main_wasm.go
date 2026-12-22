@@ -32,40 +32,53 @@ func jsonResponse(success bool, data interface{}, content string, errMsg string)
 	return string(b)
 }
 
+func safeCall(fn func() string) (result string) {
+	defer func() {
+		if r := recover(); r != nil {
+			result = jsonResponse(false, nil, "", fmt.Sprintf("internal panic: %v", r))
+		}
+	}()
+	return fn()
+}
+
 // parseData(content: string, format: string, lineEnding: string) -> json string
 func parseDataWrapper(this js.Value, args []js.Value) interface{} {
-	if len(args) < 2 {
-		return jsonResponse(false, nil, "", "parseData requires at least 2 arguments: content, format")
-	}
-	content := args[0].String()
-	fileType := format.FileType(args[1].String())
+	return safeCall(func() string {
+		if len(args) < 2 {
+			return jsonResponse(false, nil, "", "parseData requires at least 2 arguments: content, format")
+		}
+		content := args[0].String()
+		fileType := format.FileType(args[1].String())
 
-	rows, err := format.ParseData(content, fileType)
-	if err != nil {
-		return jsonResponse(false, nil, "", err.Error())
-	}
-	return jsonResponse(true, rows, "", "")
+		rows, err := format.ParseData(content, fileType)
+		if err != nil {
+			return jsonResponse(false, nil, "", err.Error())
+		}
+		return jsonResponse(true, rows, "", "")
+	})
 }
 
 // serializeData(rowsJson: string, format: string, lineEnding: string) -> json string
 func serializeDataWrapper(this js.Value, args []js.Value) interface{} {
-	if len(args) < 3 {
-		return jsonResponse(false, nil, "", "serializeData requires 3 arguments: rowsJson, format, lineEnding")
-	}
-	rowsJson := args[0].String()
-	fileType := format.FileType(args[1].String())
-	lineEnding := format.LineEnding(args[2].String())
+	return safeCall(func() string {
+		if len(args) < 3 {
+			return jsonResponse(false, nil, "", "serializeData requires 3 arguments: rowsJson, format, lineEnding")
+		}
+		rowsJson := args[0].String()
+		fileType := format.FileType(args[1].String())
+		lineEnding := format.LineEnding(args[2].String())
 
-	var rows [][]string
-	if err := json.Unmarshal([]byte(rowsJson), &rows); err != nil {
-		return jsonResponse(false, nil, "", fmt.Sprintf("invalid rowsJson: %v", err))
-	}
+		var rows [][]string
+		if err := json.Unmarshal([]byte(rowsJson), &rows); err != nil {
+			return jsonResponse(false, nil, "", fmt.Sprintf("invalid rowsJson: %v", err))
+		}
 
-	content, err := format.SerializeData(rows, fileType, lineEnding)
-	if err != nil {
-		return jsonResponse(false, nil, "", err.Error())
-	}
-	return jsonResponse(true, nil, content, "")
+		content, err := format.SerializeData(rows, fileType, lineEnding)
+		if err != nil {
+			return jsonResponse(false, nil, "", err.Error())
+		}
+		return jsonResponse(true, nil, content, "")
+	})
 }
 
 type opParams struct {
@@ -75,31 +88,33 @@ type opParams struct {
 
 // applyTableOperation(rowsJson: string, action: string, paramsJson: string) -> json string
 func applyTableOperationWrapper(this js.Value, args []js.Value) interface{} {
-	if len(args) < 3 {
-		return jsonResponse(false, nil, "", "applyTableOperation requires 3 arguments: rowsJson, action, paramsJson")
-	}
-	rowsJson := args[0].String()
-	action := args[1].String()
-	paramsJson := args[2].String()
-
-	var rows [][]string
-	if err := json.Unmarshal([]byte(rowsJson), &rows); err != nil {
-		return jsonResponse(false, nil, "", fmt.Sprintf("invalid rowsJson: %v", err))
-	}
-
-	var params opParams
-	if paramsJson != "" {
-		if err := json.Unmarshal([]byte(paramsJson), &params); err != nil {
-			return jsonResponse(false, nil, "", fmt.Sprintf("invalid paramsJson: %v", err))
+	return safeCall(func() string {
+		if len(args) < 3 {
+			return jsonResponse(false, nil, "", "applyTableOperation requires 3 arguments: rowsJson, action, paramsJson")
 		}
-	}
+		rowsJson := args[0].String()
+		action := args[1].String()
+		paramsJson := args[2].String()
 
-	tbl := table.FromRows(rows)
-	if err := tbl.ApplyOperation(action, params.Index, params.Position); err != nil {
-		return jsonResponse(false, nil, "", err.Error())
-	}
+		var rows [][]string
+		if err := json.Unmarshal([]byte(rowsJson), &rows); err != nil {
+			return jsonResponse(false, nil, "", fmt.Sprintf("invalid rowsJson: %v", err))
+		}
 
-	return jsonResponse(true, tbl.Rows, "", "")
+		var params opParams
+		if paramsJson != "" {
+			if err := json.Unmarshal([]byte(paramsJson), &params); err != nil {
+				return jsonResponse(false, nil, "", fmt.Sprintf("invalid paramsJson: %v", err))
+			}
+		}
+
+		tbl := table.FromRows(rows)
+		if err := tbl.ApplyOperation(action, params.Index, params.Position); err != nil {
+			return jsonResponse(false, nil, "", err.Error())
+		}
+
+		return jsonResponse(true, tbl.Rows, "", "")
+	})
 }
 
 func main() {
