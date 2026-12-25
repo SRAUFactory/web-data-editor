@@ -9,7 +9,9 @@ import {
 	getSaveFileInfo,
 	isLineEndingDisabled,
 	saveContentToBrowser,
-	copyTextToClipboard
+	copyTextToClipboard,
+	resolveDefaultManualLang,
+	getManualMeta
 } from './editor-logic.js';
 import { el, clearChildren } from './dom-helpers.js';
 
@@ -24,6 +26,7 @@ const state = {
 		lfCode: 'LF'
 	},
 	selectedMenu: null, // 'new' | 'load' | 'save' | 'manual' | null
+	manualLang: 'en',
 	newForm: {
 		rowCount: 3,
 		colCount: 3
@@ -71,6 +74,10 @@ function toggleMenu(menu) {
 			state.saveForm.fileType = state.fileSettings.fileType || 'CSV';
 			state.saveForm.lfCode = state.fileSettings.lfCode || 'LF';
 			state.saveForm.copied = false;
+		} else if (menu === 'manual') {
+			state.manualLang = resolveDefaultManualLang(
+				typeof navigator !== 'undefined' ? navigator.language : ''
+			);
 		}
 		state.selectedMenu = menu;
 	}
@@ -446,11 +453,33 @@ function opBtn(label, title, onClick) {
 }
 
 function renderManualViewer() {
+	const current = getManualMeta(state.manualLang);
+	const langs = ['ja', 'en'].map((code) => getManualMeta(code));
+
+	const langBar = el(
+		'div',
+		{ className: 'manual-lang-bar', role: 'group', 'aria-label': 'マニュアル表示言語' },
+		langs.map((item) =>
+			el('button', {
+				type: 'button',
+				className: item.lang === current.lang ? 'manual-lang-btn active' : 'manual-lang-btn',
+				'aria-pressed': String(item.lang === current.lang),
+				textContent: item.label,
+				onClick: () => {
+					if (state.manualLang === item.lang) return;
+					state.manualLang = item.lang;
+					renderMainContent();
+				}
+			})
+		)
+	);
+
 	return el('section', { className: 'manual-container', 'aria-label': 'マニュアル' }, [
+		langBar,
 		el('iframe', {
-			src: './manual.en.html',
+			src: current.src,
 			className: 'manual-frame',
-			title: 'Web Data Editor マニュアル'
+			title: current.title
 		})
 	]);
 }

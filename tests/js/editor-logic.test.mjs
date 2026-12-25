@@ -12,7 +12,9 @@ import {
 	copyTableToMemory,
 	pasteTableFromMemory,
 	canCopyTable,
-	canPasteTable
+	canPasteTable,
+	resolveDefaultManualLang,
+	getManualMeta
 } from '../../web/js/editor-logic.js';
 import {
 	parseData,
@@ -213,4 +215,36 @@ test('canCopyTable and canPasteTable reflect non-empty array state', () => {
 	assert.equal(canPasteTable(null), false);
 	assert.equal(canPasteTable([]), false);
 	assert.equal(canPasteTable([['a']]), true);
+});
+
+test('resolveDefaultManualLang returns ja for ja* locales and en otherwise', () => {
+	assert.equal(resolveDefaultManualLang('ja'), 'ja');
+	assert.equal(resolveDefaultManualLang('ja-JP'), 'ja');
+	assert.equal(resolveDefaultManualLang('JA'), 'ja');
+	assert.equal(resolveDefaultManualLang('en-US'), 'en');
+	assert.equal(resolveDefaultManualLang('fr'), 'en');
+	assert.equal(resolveDefaultManualLang(''), 'en');
+	assert.equal(resolveDefaultManualLang(undefined), 'en');
+	assert.equal(resolveDefaultManualLang(null), 'en');
+});
+
+test('getManualMeta returns allowlisted src and title with fallback to en', () => {
+	assert.deepEqual(getManualMeta('ja'), {
+		lang: 'ja',
+		label: '日本語',
+		src: './manual.ja.html',
+		title: 'Web Data Editor マニュアル'
+	});
+	assert.deepEqual(getManualMeta('en'), {
+		lang: 'en',
+		label: 'English',
+		src: './manual.en.html',
+		title: 'Web Data Editor Manual'
+	});
+	assert.deepEqual(getManualMeta('../evil'), {
+		lang: 'en',
+		label: 'English',
+		src: './manual.en.html',
+		title: 'Web Data Editor Manual'
+	});
 });

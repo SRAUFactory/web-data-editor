@@ -176,6 +176,33 @@ h1 {
 	margin-top: 0;
 }
 
+.manual-lang-bar {
+	display: flex;
+	gap: 0.5rem;
+	margin-bottom: 0.75rem;
+	justify-content: flex-end;
+}
+
+.manual-lang-btn {
+	padding: 0.3rem 0.8rem;
+	font-size: 0.9rem;
+	border: 1px solid #1e4a99;
+	border-radius: 4px;
+	background: #ffffff;
+	color: #1e4a99;
+	cursor: pointer;
+}
+
+.manual-lang-btn:hover {
+	background: #eef4fc;
+}
+
+.manual-lang-btn.active {
+	background: #17407d;
+	border-color: #17407d;
+	color: #ffffff;
+}
+
 .manual-frame {
 	width: 100%;
 	min-height: 70vh;

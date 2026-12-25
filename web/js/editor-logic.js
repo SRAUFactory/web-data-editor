@@ -13,6 +13,42 @@ const FORMAT_META = {
 	Markdown: { ext: 'md' }
 };
 
+const MANUAL_META = {
+	ja: {
+		lang: 'ja',
+		label: '日本語',
+		src: './manual.ja.html',
+		title: 'Web Data Editor マニュアル'
+	},
+	en: {
+		lang: 'en',
+		label: 'English',
+		src: './manual.en.html',
+		title: 'Web Data Editor Manual'
+	}
+};
+
+/**
+ * ブラウザの言語設定からマニュアルの既定言語を返す。
+ * @param {string|null|undefined} browserLanguage
+ * @returns {'ja'|'en'}
+ */
+export function resolveDefaultManualLang(browserLanguage) {
+	if (typeof browserLanguage === 'string' && browserLanguage.toLowerCase().startsWith('ja')) {
+		return 'ja';
+	}
+	return 'en';
+}
+
+/**
+ * 言語コードに応じたマニュアルメタ情報（許可リストの固定相対パス）を返す。
+ * @param {string} lang
+ * @returns {{ lang: 'ja'|'en', label: string, src: string, title: string }}
+ */
+export function getManualMeta(lang) {
+	return Object.prototype.hasOwnProperty.call(MANUAL_META, lang) ? MANUAL_META[lang] : MANUAL_META.en;
+}
+
 /**
  * 指定された行数・列数の空テーブル（"" 埋め）を作成する。
  * @param {number} rowCount
