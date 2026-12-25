@@ -92,6 +92,32 @@ func TestGenerateManualFromFixture(t *testing.T) {
 	}
 }
 
+func TestGenerateJapaneseManualFromFixture(t *testing.T) {
+	inPath := filepath.Join("..", "..", "docs", "manual", "README.ja.md")
+	data, err := os.ReadFile(inPath)
+	if err != nil {
+		t.Fatalf("failed to read %s: %v", inPath, err)
+	}
+	doc, err := buildFullHTML(string(data), "ja")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for _, want := range []string{
+		"<!DOCTYPE html>",
+		`<html lang="ja">`,
+		"<title>マニュアル - Web Data Editor</title>",
+		"<h1>web-data-editor</h1>",
+		"<h2>主な機能</h2>",
+		"<h2>使い方</h2>",
+		"<code>新規作成</code>",
+		"</html>",
+	} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("generated Japanese manual HTML missing %q", want)
+		}
+	}
+}
+
 func TestBuildFullHTML_Languages(t *testing.T) {
 	tests := []struct {
 		name      string

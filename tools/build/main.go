@@ -132,6 +132,7 @@ type manualTarget struct {
 
 var manualTargets = []manualTarget{
 	{lang: "en", inPath: filepath.Join("docs", "manual", "README.md"), outFile: "manual.en.html"},
+	{lang: "ja", inPath: filepath.Join("docs", "manual", "README.ja.md"), outFile: "manual.ja.html"},
 }
 
 func buildManual(outDir string) error {

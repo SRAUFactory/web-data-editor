@@ -16,7 +16,7 @@
   - `web/js/editor-logic.js`
   - `web/js/wasm-client.js`
 - **ビルド生成物（`.gitignore` 対象）**:
-  - `web/manual.en.html` (`tools/gen-manual` により生成)
+  - `web/manual.en.html` / `web/manual.ja.html` (`tools/gen-manual` により生成)
   - `web/main.wasm` (`./cmd/wasm` を `GOOS=js GOARCH=wasm` でビルド)
   - `web/wasm_exec.js` (`$(go env GOROOT)/lib/wasm/wasm_exec.js` からコピー)
 
@@ -39,7 +39,7 @@
 1. **事前確認 (`[事前確認]`)**:
    - `go env GOVERSION` と `go env GOROOT` を取得し、`go.mod` に記載された `go` ディレクティブのバージョンと合わせて表示する。
 2. **マニュアル生成 (`[マニュアル]`)**:
-   - 対象言語ごとに `go run ./tools/gen-manual -lang <lang> -in <inPath> -out <out>/<outFile>` を実行する（初期対象: `en` → `docs/manual/README.md` から `<out>/manual.en.html`）。
+   - 対象言語ごとに `go run ./tools/gen-manual -lang <lang> -in <inPath> -out <out>/<outFile>` を実行する（対象: `en` → `docs/manual/README.md` から `<out>/manual.en.html`、`ja` → `docs/manual/README.ja.md` から `<out>/manual.ja.html`）。
 3. **WASM ビルド (`[wasm]`)**:
    - サブプロセスの環境変数にのみ `GOOS=js` と `GOARCH=wasm` を設定し、以下を実行する:
      `go build -trimpath -ldflags=-s -w -o <out>/main.wasm ./cmd/wasm`
@@ -48,7 +48,7 @@
    - 手順 1 で取得した `GOROOT` の `lib/wasm/wasm_exec.js` を `<out>/wasm_exec.js` へコピーする。
    - 出力先が `web` 以外の場合は、`web/` 配下の静的アセット（`index.html`、`styles.css`、`js/`）も `<out>/` にコピーする。
 5. **配信物チェック (`[配信物チェック]`)**:
-   - `<out>/` に `index.html`、`styles.css`、`js/app.js`、`manual.en.html`、`main.wasm`、`wasm_exec.js` が存在し、かつファイルサイズが 0 バイトより大きいことを検証する。
+   - `<out>/` に `index.html`、`styles.css`、`js/app.js`、`manual.en.html`、`manual.ja.html`、`main.wasm`、`wasm_exec.js` が存在し、かつファイルサイズが 0 バイトより大きいことを検証する。
    - `<out>/main.wasm` の先頭 4 バイトが WebAssembly のマジックナンバー（`\x00asm`）であることを検証する。
 6. **サイズ表示 (`[サイズ表示]`)**:
    - `<out>/main.wasm` の生サイズ（バイト）と、`compress/gzip`（`gzip.BestCompression`）で圧縮した後のサイズ（バイト）を計算・表示する。

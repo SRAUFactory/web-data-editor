@@ -73,6 +73,7 @@ func TestVerifyArtifacts(t *testing.T) {
 			"styles.css":   []byte("body {}"),
 			"js/app.js":      []byte("console.log(1);"),
 			"manual.en.html": []byte("<h1>Manual</h1>"),
+			"manual.ja.html": []byte("<h1>マニュアル</h1>"),
 			"main.wasm":      {0x00, 'a', 's', 'm', 0x01, 0x00, 0x00, 0x00},
 			"wasm_exec.js": []byte("// go wasm"),
 		}
@@ -103,6 +104,17 @@ func TestVerifyArtifacts(t *testing.T) {
 		err := verifyArtifacts(dir)
 		if err == nil || !strings.Contains(err.Error(), "manual.en.html") {
 			t.Fatalf("expected error mentioning manual.en.html, got: %v", err)
+		}
+	})
+
+	t.Run("missing japanese manual", func(t *testing.T) {
+		dir := createValidDir(t)
+		if err := os.Remove(filepath.Join(dir, "manual.ja.html")); err != nil {
+			t.Fatal(err)
+		}
+		err := verifyArtifacts(dir)
+		if err == nil || !strings.Contains(err.Error(), "manual.ja.html") {
+			t.Fatalf("expected error mentioning manual.ja.html, got: %v", err)
 		}
 	})
 
