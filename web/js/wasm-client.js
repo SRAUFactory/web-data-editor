@@ -104,7 +104,7 @@ export async function initWasm(wasmUrl = './main.wasm', { timeoutMs = 10000 } = 
  * テキストデータをパースして二次元配列を返す。
  * @param {object} api
  * @param {string} content
- * @param {'CSV'|'TSV'|'JSON'} format
+ * @param {'CSV'|'TSV'|'JSON'|'Markdown'} format
  * @param {'LF'|'CRLF'|'CR'} lineEnding
  * @returns {string[][]}
  */

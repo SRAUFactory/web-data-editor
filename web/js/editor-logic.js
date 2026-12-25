@@ -65,7 +65,7 @@ export function getSaveFileInfo(fileType) {
  * @returns {boolean}
  */
 export function isLineEndingDisabled(fileType) {
-	return fileType === 'JSON';
+	return fileType === 'JSON' || fileType === 'Markdown';
 }
 
 /**

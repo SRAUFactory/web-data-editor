@@ -114,3 +114,26 @@ test('WASM integration: applyTableOperation performs row/col operations', () => 
 		['c', '3']
 	]);
 });
+
+test('WASM integration: parseData with Markdown fixtures and error case', async () => {
+	const tableMd = await fs.readFile(path.join(repoRoot, 'testdata', 'sample-table.md'), 'utf8');
+	assert.deepEqual(parseData(wasmApi, tableMd, 'Markdown', 'LF'), [
+		['Name', 'Role', 'City'],
+		['Alice', 'Engineer', 'Tokyo'],
+		['Bob', 'Designer', 'Osaka']
+	]);
+
+	const mixedMd = await fs.readFile(path.join(repoRoot, 'testdata', 'sample-with-text.md'), 'utf8');
+	assert.deepEqual(parseData(wasmApi, mixedMd, 'Markdown', 'CRLF'), [
+		['ID', 'Title', 'Status'],
+		['1', 'First', 'Open'],
+		['2', 'Second', 'Closed']
+	]);
+
+	const noTableMd = await fs.readFile(path.join(repoRoot, 'testdata', 'sample-no-table.md'), 'utf8');
+	assert.throws(() => parseData(wasmApi, noTableMd, 'Markdown', 'LF'), /no table found/i);
+
+	const serialized = serializeData(wasmApi, [['A', 'B | C'], ['1', '2']], 'Markdown', 'CRLF');
+	assert.equal(serialized, '| A | B \\| C |\n| --- | --- |\n| 1 | 2 |');
+	assert.deepEqual(parseData(wasmApi, serialized, 'Markdown', 'LF'), [['A', 'B | C'], ['1', '2']]);
+});

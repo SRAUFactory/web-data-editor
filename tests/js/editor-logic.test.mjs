@@ -53,11 +53,11 @@ test('getSaveFileInfo returns expected fileName and extension', () => {
 	assert.deepEqual(getSaveFileInfo('Markdown'), { ext: 'md', fileName: 'web-data-editor.md' });
 });
 
-test('isLineEndingDisabled is true only for JSON', () => {
+test('isLineEndingDisabled is true for JSON and Markdown', () => {
 	assert.equal(isLineEndingDisabled('JSON'), true);
+	assert.equal(isLineEndingDisabled('Markdown'), true);
 	assert.equal(isLineEndingDisabled('CSV'), false);
 	assert.equal(isLineEndingDisabled('TSV'), false);
-	assert.equal(isLineEndingDisabled('Markdown'), false);
 });
 
 test('saveContentToBrowser uses showSaveFilePicker when available', async () => {

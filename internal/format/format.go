@@ -57,6 +57,8 @@ func ParseData(content string, fileType FileType) ([][]string, error) {
 		return ParseTSV(content)
 	case TypeJSON:
 		return ParseJSON(content)
+	case TypeMarkdown:
+		return ParseMarkdown(content)
 	default:
 		return nil, fmt.Errorf("unsupported parse format: %s", fileType)
 	}
@@ -428,13 +430,159 @@ func escapeMarkdownCell(cell string) string {
 	return strings.ReplaceAll(s, "\r", " ")
 }
 
-// SerializeMarkdown serializes rows into a GitHub Flavored Markdown table.
+// detectMarkdownFence returns the fence character ('`' or '~') and run length if trimmed starts with >= 3 of them.
+func detectMarkdownFence(trimmed string) (byte, int) {
+	if len(trimmed) < 3 {
+		return 0, 0
+	}
+	ch := trimmed[0]
+	if ch != '`' && ch != '~' {
+		return 0, 0
+	}
+	n := 0
+	for n < len(trimmed) && trimmed[n] == ch {
+		n++
+	}
+	if n < 3 {
+		return 0, 0
+	}
+	return ch, n
+}
+
+// splitMarkdownRow splits a GFM table row on unescaped '|' delimiters, strips optional outer pipes,
+// trims whitespace around each cell, and unescapes '\|' back to '|'.
+func splitMarkdownRow(line string) []string {
+	s := strings.TrimSpace(line)
+	hasLeadingPipe := strings.HasPrefix(s, "|")
+
+	var cells []string
+	var buf strings.Builder
+	endsWithUnescapedPipe := false
+
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\\' && i+1 < len(s) && s[i+1] == '|' {
+			buf.WriteByte('|')
+			i++
+			endsWithUnescapedPipe = false
+			continue
+		}
+		if s[i] == '|' {
+			cells = append(cells, strings.TrimSpace(buf.String()))
+			buf.Reset()
+			endsWithUnescapedPipe = true
+			continue
+		}
+		buf.WriteByte(s[i])
+		endsWithUnescapedPipe = false
+	}
+	cells = append(cells, strings.TrimSpace(buf.String()))
+
+	if hasLeadingPipe && len(cells) > 0 {
+		cells = cells[1:]
+	}
+	if endsWithUnescapedPipe && len(cells) > 0 {
+		cells = cells[:len(cells)-1]
+	}
+	return cells
+}
+
+func isMarkdownDelimiterCell(cell string) bool {
+	s := strings.TrimSpace(cell)
+	s = strings.TrimPrefix(s, ":")
+	s = strings.TrimSuffix(s, ":")
+	if len(s) == 0 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] != '-' {
+			return false
+		}
+	}
+	return true
+}
+
+func isMarkdownDelimiterRow(line string) (int, bool) {
+	if !strings.Contains(line, "|") {
+		return 0, false
+	}
+	cells := splitMarkdownRow(line)
+	if len(cells) == 0 {
+		return 0, false
+	}
+	for _, cell := range cells {
+		if !isMarkdownDelimiterCell(cell) {
+			return 0, false
+		}
+	}
+	return len(cells), true
+}
+
+// ParseMarkdown parses the first GitHub Flavored Markdown table found in content.
+// Line endings (LF/CRLF/CR) are normalized automatically. Prose and fenced code blocks are skipped.
+// Returns an error if no table is found.
+func ParseMarkdown(content string) ([][]string, error) {
+	normalized := normalizeLineEndings(content)
+	if strings.TrimSpace(normalized) == "" {
+		return nil, fmt.Errorf("Markdown parse error: no table found")
+	}
+
+	lines := strings.Split(normalized, "\n")
+	var fenceChar byte
+	fenceLen := 0
+
+	for i := 0; i < len(lines); i++ {
+		trimmed := strings.TrimSpace(lines[i])
+		if ch, n := detectMarkdownFence(trimmed); ch != 0 {
+			if fenceChar == 0 {
+				fenceChar = ch
+				fenceLen = n
+			} else if ch == fenceChar && n >= fenceLen && strings.TrimSpace(trimmed[n:]) == "" {
+				fenceChar = 0
+				fenceLen = 0
+			}
+			continue
+		}
+		if fenceChar != 0 {
+			continue
+		}
+
+		if i+1 >= len(lines) || !strings.Contains(lines[i], "|") {
+			continue
+		}
+		delimCols, ok := isMarkdownDelimiterRow(lines[i+1])
+		if !ok {
+			continue
+		}
+		header := splitMarkdownRow(lines[i])
+		if len(header) != delimCols {
+			continue
+		}
+
+		rows := [][]string{header}
+		for j := i + 2; j < len(lines); j++ {
+			rowTrimmed := strings.TrimSpace(lines[j])
+			if rowTrimmed == "" || !strings.Contains(lines[j], "|") {
+				break
+			}
+			if ch, _ := detectMarkdownFence(rowTrimmed); ch != 0 {
+				break
+			}
+			rows = append(rows, splitMarkdownRow(lines[j]))
+		}
+		return normalizeRect(rows), nil
+	}
+
+	return nil, fmt.Errorf("Markdown parse error: no table found")
+}
+
+// SerializeMarkdown serializes rows into a GitHub Flavored Markdown table using LF line endings.
 // Row 0 is the header, followed by a delimiter row, followed by data rows.
+// The lineEnding parameter is ignored for Markdown output.
 func SerializeMarkdown(rows [][]string, lineEnding LineEnding) (string, error) {
 	if len(rows) == 0 {
 		return "", nil
 	}
-	sep := lineEnding.Separator()
+	const sep = "\n"
 	colCount := len(rows[0])
 	if colCount == 0 {
 		return "", nil

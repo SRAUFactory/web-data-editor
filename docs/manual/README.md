@@ -6,13 +6,13 @@ It runs entirely in the browser using Go WebAssembly (WASM) with plain HTML, CSS
 ## feature
 
 * Create new empty tables (1–50 rows × 1–50 columns)
-* Load and parse CSV / TSV / JSON files (`LF` / `CR+LF` / `CR` line endings)
+* Load and parse CSV / TSV / JSON / Markdown files (`LF` / `CR+LF` / `CR` line endings; disabled for `JSON` and `Markdown`)
 * Edit table data directly in the browser
   * Edit cell values
   * Insert / delete rows and columns (`＋` / `-`)
   * Assign sequential numbers to a row or column (`N`)
   * Duplicate a row or column (`C`)
-* Convert and save edited data as CSV / TSV / JSON / Markdown (`LF` / `CR+LF` / `CR` line endings)
+* Convert and save edited data as CSV / TSV / JSON / Markdown (`LF` / `CR+LF` / `CR` line endings; disabled for `JSON` and `Markdown`, `Markdown` uses `LF`)
 * Copy generated Markdown table text directly to the clipboard
 * View the built-in manual
 
@@ -28,8 +28,8 @@ It runs entirely in the browser using Go WebAssembly (WASM) with plain HTML, CSS
 ### Editing from the file
 
 1. Click the `ファイル読み込み` button in the header
-2. Select the file format (`CSV` / `TSV` / `JSON`)
-3. Select the line ending (`LF` / `CR+LF` / `CR`; disabled for `JSON`)
+2. Select the file format (`CSV` / `TSV` / `JSON` / `Markdown`)
+3. Select the line ending (`LF` / `CR+LF` / `CR`; disabled for `JSON` and `Markdown`)
 4. Select a file from the file input
 5. Click the `読み込み` button
 6. The data is loaded into the editable table on the screen
@@ -56,7 +56,7 @@ It runs entirely in the browser using Go WebAssembly (WASM) with plain HTML, CSS
 
 1. Click the `保存` button in the header (enabled when table data exists)
 2. Select the file format (`CSV` / `TSV` / `JSON` / `Markdown`)
-3. Select the line ending (`LF` / `CR+LF` / `CR`; disabled for `JSON`)
+3. Select the line ending (`LF` / `CR+LF` / `CR`; disabled for `JSON` and `Markdown`; `Markdown` outputs `LF`)
 4. Click `保存 (ダウンロード)` to download the file
 
 Note: When `Markdown` is selected, row 1 is exported as the header row, and you can also click `クリップボードにコピー` to copy the formatted Markdown table.

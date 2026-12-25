@@ -33,8 +33,8 @@ interface WebDataEditorAPI {
   /**
    * ファイル内容 (テキスト) をパースし、二次元文字配列を返す
    * @param content ファイル文字列
-   * @param format "CSV" | "TSV" | "JSON"
-   * @param lineEnding "LF" | "CRLF" | "CR"
+   * @param format "CSV" | "TSV" | "JSON" | "Markdown"
+   * @param lineEnding "LF" | "CRLF" | "CR" (JSON / Markdown では無視される)
    * @returns JSON 文字列: { success: true, data: string[][] } または { success: false, error: string }
    */
   parseData(content: string, format: string, lineEnding: string): string;
@@ -43,7 +43,7 @@ interface WebDataEditorAPI {
    * 二次元文字配列を指定形式のテキスト文字列にシリアライズする
    * @param rowsJson 二次元配列の JSON 文字列 (string[][])
    * @param format "CSV" | "TSV" | "JSON" | "Markdown"
-   * @param lineEnding "LF" | "CRLF" | "CR"
+   * @param lineEnding "LF" | "CRLF" | "CR" (JSON / Markdown では無視され、Markdown は LF 固定)
    * @returns JSON 文字列: { success: true, content: string } または { success: false, error: string }
    */
   serializeData(rowsJson: string, format: string, lineEnding: string): string;
@@ -101,9 +101,10 @@ Go から JS への戻り値は、一貫した JSON エンベロープを使用�
   - `"CRLF"`: `\r\n` (0x0D, 0x0A)
   - `"CR"`: `\r` (0x0D)
 - パース時:
-  - CSV: Go 標準の `encoding/csv` は `\r\n` と `\n` を透過的に処理可能。CR のみで区切られたデータについては、WASM 側で入力時に統一正規化を行う。
+  - CSV / TSV / Markdown: Go 標準の `encoding/csv` は `\r\n` と `\n` を透過的に処理可能。CR のみで区切られたデータを含め、WASM 側で入力時に `\n` へ統一正規化を行う。`lineEnding` パラメータは Markdown では無視される。
 - シリアライズ時:
-  - 指定された改行コード文字を用いて行を結合する。
+  - CSV / TSV は指定された改行コード文字を用いて行を結合する。
+  - Markdown は `lineEnding` パラメータを無視し、`LF` (`\n`) 固定で出力する。
 
 ---
 

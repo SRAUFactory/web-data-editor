@@ -339,13 +339,152 @@ func TestSerializeMarkdown(t *testing.T) {
 		{"Header 1", "Header | 2"},
 		{"Val 1", "Val\n2"},
 	}
-	out, err := SerializeMarkdown(rows, LF)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	for _, le := range []LineEnding{LF, CRLF, CR} {
+		t.Run(string(le), func(t *testing.T) {
+			out, err := SerializeMarkdown(rows, le)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			expected := "| Header 1 | Header \\| 2 |\n| --- | --- |\n| Val 1 | Val 2 |"
+			if out != expected {
+				t.Errorf("SerializeMarkdown(%s) = %q, want %q", le, out, expected)
+			}
+		})
 	}
-	expected := "| Header 1 | Header \\| 2 |\n| --- | --- |\n| Val 1 | Val 2 |"
-	if out != expected {
-		t.Errorf("got %q, want %q", out, expected)
+}
+
+func TestParseMarkdown(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		want    [][]string
+		wantErr bool
+	}{
+		{
+			name:  "basic table",
+			input: "| Name | Role | City |\n| --- | --- | --- |\n| Alice | Engineer | Tokyo |\n| Bob | Designer | Osaka |\n",
+			want: [][]string{
+				{"Name", "Role", "City"},
+				{"Alice", "Engineer", "Tokyo"},
+				{"Bob", "Designer", "Osaka"},
+			},
+		},
+		{
+			name:  "alignment delimiters and outer pipes optional",
+			input: "A | B | C\n:--- | :---: | ---:\n1 | 2 | 3\n",
+			want: [][]string{
+				{"A", "B", "C"},
+				{"1", "2", "3"},
+			},
+		},
+		{
+			name:  "header and delimiter only",
+			input: "| Col1 | Col2 |\n| --- | --- |\n",
+			want: [][]string{
+				{"Col1", "Col2"},
+			},
+		},
+		{
+			name:  "trims cell whitespace and unescapes pipe",
+			input: "|  Expr  |  Note  |\n| --- | --- |\n|  a \\| b  |  C:\\temp  |\n",
+			want: [][]string{
+				{"Expr", "Note"},
+				{"a | b", `C:\temp`},
+			},
+		},
+		{
+			name:  "skips prose, lists, and fenced code blocks",
+			input: "# Title\n\nParagraph.\n\n```md\n| Fake | H |\n| --- | --- |\n| 1 | 2 |\n```\n\n~~~md\n| Fake2 | H2 |\n| --- | --- |\n| 3 | 4 |\n~~~\n\n| Real | H |\n| --- | --- |\n| ok | yes |\n\nAfter.",
+			want: [][]string{
+				{"Real", "H"},
+				{"ok", "yes"},
+			},
+		},
+		{
+			name:  "multiple tables reads first only",
+			input: "| A | B |\n| --- | --- |\n| 1 | 2 |\n\n| X | Y |\n| --- | --- |\n| 9 | 8 |\n",
+			want: [][]string{
+				{"A", "B"},
+				{"1", "2"},
+			},
+		},
+		{
+			name:  "jagged rows normalized to max cols",
+			input: "| H1 | H2 |\n| --- | --- |\n| a |\n| b | c | d |\n",
+			want: [][]string{
+				{"H1", "H2", ""},
+				{"a", "", ""},
+				{"b", "c", "d"},
+			},
+		},
+		{
+			name:  "CRLF line endings",
+			input: "| H1 | H2 |\r\n| --- | --- |\r\n| 1 | 2 |\r\n",
+			want: [][]string{
+				{"H1", "H2"},
+				{"1", "2"},
+			},
+		},
+		{
+			name:  "CR line endings",
+			input: "| H1 | H2 |\r| --- | --- |\r| 1 | 2 |\r",
+			want: [][]string{
+				{"H1", "H2"},
+				{"1", "2"},
+			},
+		},
+		{
+			name:    "empty input returns error",
+			input:   "",
+			wantErr: true,
+		},
+		{
+			name:    "no table returns error",
+			input:   "# Heading\n\nJust text without a table.\n",
+			wantErr: true,
+		},
+		{
+			name:    "only table inside fenced code returns error",
+			input:   "```\n| A | B |\n| --- | --- |\n| 1 | 2 |\n```\n",
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseData(tt.input, TypeMarkdown)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatalf("expected error, got nil (result: %v)", got)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestParseMarkdown_Roundtrip(t *testing.T) {
+	rows := [][]string{
+		{"Header 1", "Header | 2", "Path"},
+		{"Val 1", "a | b | c", `C:\temp\file`},
+		{"", "<code>x</code>", "日本語"},
+	}
+	md, err := SerializeMarkdown(rows, LF)
+	if err != nil {
+		t.Fatalf("SerializeMarkdown error: %v", err)
+	}
+	got, err := ParseMarkdown(md)
+	if err != nil {
+		t.Fatalf("ParseMarkdown error: %v", err)
+	}
+	if !reflect.DeepEqual(got, rows) {
+		t.Errorf("roundtrip mismatch:\nmd:\n%s\ngot:  %q\nwant: %q", md, got, rows)
 	}
 }
 
@@ -380,6 +519,20 @@ func TestTestdataFixtures(t *testing.T) {
 				records, err := ParseTSV(content)
 				if err != nil {
 					t.Fatalf("ParseTSV failed on fixture %s: %v", entry.Name(), err)
+				}
+				if len(records) == 0 {
+					t.Fatalf("expected non-empty records for %s", entry.Name())
+				}
+			} else if strings.HasSuffix(entry.Name(), ".md") {
+				if entry.Name() == "sample-no-table.md" {
+					if _, err := ParseMarkdown(content); err == nil {
+						t.Fatalf("expected ParseMarkdown error for fixture %s", entry.Name())
+					}
+					return
+				}
+				records, err := ParseMarkdown(content)
+				if err != nil {
+					t.Fatalf("ParseMarkdown failed on fixture %s: %v", entry.Name(), err)
 				}
 				if len(records) == 0 {
 					t.Fatalf("expected non-empty records for %s", entry.Name())

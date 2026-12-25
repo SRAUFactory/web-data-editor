@@ -186,7 +186,7 @@ function renderNewForm() {
 }
 
 function renderLoadForm() {
-	const formats = ['CSV', 'TSV', 'JSON'];
+	const formats = ['CSV', 'TSV', 'JSON', 'Markdown'];
 	const formatSelect = el(
 		'select',
 		{
@@ -215,7 +215,7 @@ function renderLoadForm() {
 
 	const fileInput = el('input', {
 		type: 'file',
-		accept: '.csv,.tsv,.json',
+		accept: '.csv,.tsv,.json,.md',
 		onChange: (e) => {
 			state.loadForm.file = e.target.files?.[0] ?? null;
 		}
@@ -299,17 +299,20 @@ function renderSaveForm() {
 				return;
 			}
 			try {
+				const effectiveLineEnding = isLineEndingDisabled(state.saveForm.fileType)
+					? 'LF'
+					: state.saveForm.lfCode;
 				const content = serializeData(
 					state.wasmApi,
 					state.rows,
 					state.saveForm.fileType,
-					state.saveForm.lfCode
+					effectiveLineEnding
 				);
 				const { fileName } = getSaveFileInfo(state.saveForm.fileType);
 				await saveContentToBrowser(content, fileName);
 				state.fileSettings = {
 					fileType: state.saveForm.fileType,
-					lfCode: state.saveForm.lfCode
+					lfCode: effectiveLineEnding
 				};
 				state.selectedMenu = null;
 				render();
@@ -339,11 +342,14 @@ function renderSaveForm() {
 				textContent: state.saveForm.copied ? 'コピーしました！' : 'クリップボードにコピー',
 				onClick: async () => {
 					try {
+						const effectiveLineEnding = isLineEndingDisabled(state.saveForm.fileType)
+							? 'LF'
+							: state.saveForm.lfCode;
 						const content = serializeData(
 							state.wasmApi,
 							state.rows,
 							state.saveForm.fileType,
-							state.saveForm.lfCode
+							effectiveLineEnding
 						);
 						await copyTextToClipboard(content);
 						state.saveForm.copied = true;
