@@ -7,7 +7,12 @@ import {
 	getSaveFileInfo,
 	isLineEndingDisabled,
 	saveContentToBrowser,
-	copyTextToClipboard
+	copyTextToClipboard,
+	validateTableRows,
+	copyTableToMemory,
+	pasteTableFromMemory,
+	canCopyTable,
+	canPasteTable
 } from '../../web/js/editor-logic.js';
 import {
 	parseData,
@@ -151,4 +156,61 @@ test('wasm-client wrappers unwrap JSON envelope and throw on error', () => {
 		['h1', 'h2'],
 		['', '']
 	]);
+});
+
+test('copyTableToMemory returns a deep copy without mutating original', () => {
+	const original = [
+		['h1', 'h2'],
+		['a', 'b']
+	];
+	const copied = copyTableToMemory(original);
+	assert.deepEqual(copied, original);
+	assert.notEqual(copied, original);
+	assert.notEqual(copied[0], original[0]);
+
+	original[1][0] = 'modified';
+	assert.deepEqual(copied, [
+		['h1', 'h2'],
+		['a', 'b']
+	]);
+});
+
+test('pasteTableFromMemory returns a deep copy and preserves memory for repeated paste', () => {
+	const memory = [
+		['h1', 'h2'],
+		['v1', 'v2']
+	];
+	const firstPaste = pasteTableFromMemory(memory);
+	firstPaste[0][0] = 'changed';
+	const secondPaste = pasteTableFromMemory(memory);
+
+	assert.deepEqual(secondPaste, [
+		['h1', 'h2'],
+		['v1', 'v2']
+	]);
+	assert.notEqual(secondPaste, memory);
+	assert.notEqual(secondPaste[0], memory[0]);
+});
+
+test('copyTableToMemory and pasteTableFromMemory reject empty or invalid table data', () => {
+	assert.throws(() => copyTableToMemory([]), /表データ/);
+	assert.throws(() => copyTableToMemory(null), /表データ/);
+	assert.throws(() => copyTableToMemory([['a', 'b'], ['c']]), /列数/);
+	assert.throws(() => copyTableToMemory([['a', 1]]), /文字列/);
+	assert.throws(() => validateTableRows([[]]), /形式/);
+
+	assert.throws(() => pasteTableFromMemory(null), /ペースト/);
+	assert.throws(() => pasteTableFromMemory([]), /ペースト/);
+	assert.throws(() => pasteTableFromMemory([['a'], ['b', 'c']]), /列数/);
+	assert.throws(() => pasteTableFromMemory([[null]]), /文字列/);
+});
+
+test('canCopyTable and canPasteTable reflect non-empty array state', () => {
+	assert.equal(canCopyTable([]), false);
+	assert.equal(canCopyTable(null), false);
+	assert.equal(canCopyTable([['a']]), true);
+
+	assert.equal(canPasteTable(null), false);
+	assert.equal(canPasteTable([]), false);
+	assert.equal(canPasteTable([['a']]), true);
 });

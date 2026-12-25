@@ -47,6 +47,73 @@ export function updateCellInRows(rows, rowIdx, colIdx, value) {
 }
 
 /**
+ * 表データが非空の矩形 string[][] であることを検証する。
+ * @param {unknown} rows
+ */
+export function validateTableRows(rows) {
+	if (!Array.isArray(rows) || rows.length === 0) {
+		throw new Error('表データが空、または正しい形式ではありません');
+	}
+	const firstRow = rows[0];
+	if (!Array.isArray(firstRow) || firstRow.length === 0) {
+		throw new Error('表データの形式が不正です');
+	}
+	const colCount = firstRow.length;
+	for (const row of rows) {
+		if (!Array.isArray(row) || row.length !== colCount) {
+			throw new Error('表データの列数が揃っていません');
+		}
+		for (const cell of row) {
+			if (typeof cell !== 'string') {
+				throw new Error('表データのセルは文字列である必要があります');
+			}
+		}
+	}
+}
+
+/**
+ * 現在のテーブルを検証し、オンメモリ保持用のディープコピーを返す。
+ * @param {string[][]} rows
+ * @returns {string[][]}
+ */
+export function copyTableToMemory(rows) {
+	validateTableRows(rows);
+	return rows.map((row) => [...row]);
+}
+
+/**
+ * オンメモリ保持データを検証し、テーブル反映用のディープコピーを返す。
+ * 元の保持データは変更しない。
+ * @param {string[][]|null} memoryRows
+ * @returns {string[][]}
+ */
+export function pasteTableFromMemory(memoryRows) {
+	if (memoryRows == null || (Array.isArray(memoryRows) && memoryRows.length === 0)) {
+		throw new Error('ペーストするデータがありません');
+	}
+	validateTableRows(memoryRows);
+	return memoryRows.map((row) => [...row]);
+}
+
+/**
+ * テーブルコピーが実行可能かどうかを判定する。
+ * @param {unknown} rows
+ * @returns {boolean}
+ */
+export function canCopyTable(rows) {
+	return Array.isArray(rows) && rows.length > 0;
+}
+
+/**
+ * オンメモリからのペーストが実行可能かどうかを判定する。
+ * @param {unknown} memoryRows
+ * @returns {boolean}
+ */
+export function canPasteTable(memoryRows) {
+	return Array.isArray(memoryRows) && memoryRows.length > 0;
+}
+
+/**
  * ファイル形式に応じた拡張子とデフォルトファイル名を返す。
  * @param {'CSV'|'TSV'|'JSON'|'Markdown'} fileType
  * @returns {{ ext: string, fileName: string }}

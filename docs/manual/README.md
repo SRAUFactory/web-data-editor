@@ -12,6 +12,7 @@ It runs entirely in the browser using Go WebAssembly (WASM) with plain HTML, CSS
   * Insert / delete rows and columns (`＋` / `-`)
   * Assign sequential numbers to a row or column (`N`)
   * Duplicate a row or column (`C`)
+* Copy and paste table data in memory (independent from the OS clipboard; cleared on page reload)
 * Convert and save edited data as CSV / TSV / JSON / Markdown (`LF` / `CR+LF` / `CR` line endings; disabled for `JSON` and `Markdown`, `Markdown` uses `LF`)
 * Copy generated Markdown table text directly to the clipboard
 * View the built-in manual
@@ -51,6 +52,16 @@ It runs entirely in the browser using Go WebAssembly (WASM) with plain HTML, CSS
 
 1. Click the `クリア` button in the header
 2. Confirm in the dialog to clear all table data
+
+### Copy and paste table data (in-memory)
+
+1. Click the `コピー` button in the header (enabled when table data exists) to store a deep copy of the current table in memory
+2. Optionally create a new table, load another file, edit cells, or clear the table
+3. Click the `ペースト` button in the header (enabled when copied data is stored in memory)
+4. If the current table has data, confirm replacement in the dialog
+5. The current table is replaced with the stored data (the stored data remains in memory for repeated pasting until overwritten or the page is reloaded)
+
+Note: The header `コピー` / `ペースト` buttons operate on in-memory table data and are separate from the `クリップボードにコピー` button in the Markdown save form.
 
 ### Save and download to edited data
 

@@ -2,6 +2,10 @@ import { initWasm, parseData, serializeData, applyTableOperation } from './wasm-
 import {
 	createEmptyTable,
 	updateCellInRows,
+	copyTableToMemory,
+	pasteTableFromMemory,
+	canCopyTable,
+	canPasteTable,
 	getSaveFileInfo,
 	isLineEndingDisabled,
 	saveContentToBrowser,
@@ -14,6 +18,7 @@ const state = {
 	wasmReady: false,
 	wasmError: null,
 	rows: [],
+	copiedRows: null,
 	fileSettings: {
 		fileType: 'CSV',
 		lfCode: 'LF'
@@ -79,6 +84,35 @@ function handleClear() {
 	render();
 }
 
+function handleCopyTable() {
+	try {
+		state.copiedRows = copyTableToMemory(state.rows);
+		render();
+	} catch (err) {
+		window.alert(`テーブルのコピーに失敗しました: ${err.message}`);
+	}
+}
+
+function handlePasteTable() {
+	if (!canPasteTable(state.copiedRows)) {
+		window.alert('ペーストするデータがありません');
+		return;
+	}
+	if (
+		state.rows.length > 0 &&
+		!window.confirm('現在の表データをコピーしたデータで置き換えます。よろしいですか？')
+	) {
+		return;
+	}
+	try {
+		state.rows = pasteTableFromMemory(state.copiedRows);
+		state.selectedMenu = null;
+		render();
+	} catch (err) {
+		window.alert(`テーブルのペーストに失敗しました: ${err.message}`);
+	}
+}
+
 function renderHeaderMenu() {
 	clearChildren(dom.headerMenu);
 
@@ -87,6 +121,8 @@ function renderHeaderMenu() {
 		{ id: 'load', label: 'ファイル読み込み', onClick: () => toggleMenu('load'), disabled: !state.wasmReady },
 		{ id: 'manual', label: 'マニュアル', onClick: () => toggleMenu('manual'), disabled: false },
 		{ id: 'clear', label: 'クリア', onClick: handleClear, disabled: false },
+		{ id: 'copy', label: 'コピー', onClick: handleCopyTable, disabled: !canCopyTable(state.rows) },
+		{ id: 'paste', label: 'ペースト', onClick: handlePasteTable, disabled: !canPasteTable(state.copiedRows) },
 		{
 			id: 'save',
 			label: '保存',
