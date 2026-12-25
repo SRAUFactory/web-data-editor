@@ -448,7 +448,7 @@ function opBtn(label, title, onClick) {
 function renderManualViewer() {
 	return el('section', { className: 'manual-container', 'aria-label': 'マニュアル' }, [
 		el('iframe', {
-			src: './manual.html',
+			src: './manual.en.html',
 			className: 'manual-frame',
 			title: 'Web Data Editor マニュアル'
 		})

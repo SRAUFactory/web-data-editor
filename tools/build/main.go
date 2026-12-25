@@ -124,12 +124,27 @@ func goEnv(name string) (string, error) {
 	return strings.TrimSpace(string(out)), nil
 }
 
+type manualTarget struct {
+	lang    string
+	inPath  string
+	outFile string
+}
+
+var manualTargets = []manualTarget{
+	{lang: "en", inPath: filepath.Join("docs", "manual", "README.md"), outFile: "manual.en.html"},
+}
+
 func buildManual(outDir string) error {
-	outPath := filepath.Join(outDir, "manual.html")
-	cmd := exec.Command("go", "run", "./tools/gen-manual", "-out", outPath)
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	return cmd.Run()
+	for _, target := range manualTargets {
+		outPath := filepath.Join(outDir, target.outFile)
+		cmd := exec.Command("go", "run", "./tools/gen-manual", "-lang", target.lang, "-in", target.inPath, "-out", outPath)
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		if err := cmd.Run(); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func buildWasm(outDir string) error {
@@ -209,9 +224,11 @@ func verifyArtifacts(outDir string) error {
 		"index.html",
 		"styles.css",
 		filepath.Join("js", "app.js"),
-		"manual.html",
 		"main.wasm",
 		"wasm_exec.js",
+	}
+	for _, target := range manualTargets {
+		required = append(required, target.outFile)
 	}
 
 	for _, rel := range required {

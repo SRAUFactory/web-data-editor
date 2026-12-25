@@ -41,10 +41,10 @@ AI エージェント向けの作業ルールです。プロジェクトの目�
 
 - ビルドコマンド: `go run ./tools/build`（`docs/spec/build.md` に準拠し、マニュアル HTML 生成・WASM ビルド・`wasm_exec.js` コピー・配信物チェック・サイズ表示を一括実行する）
 - 内訳（個別コマンド）:
-  - マニュアル: `go run ./tools/gen-manual -out web/manual.html`
+  - マニュアル: `go run ./tools/gen-manual -lang en -in docs/manual/README.md -out web/manual.en.html`
   - wasm: `GOOS=js GOARCH=wasm go build -trimpath "-ldflags=-s -w" -o web/main.wasm ./cmd/wasm`
   - `wasm_exec.js`: `$(go env GOROOT)/lib/wasm/wasm_exec.js` からコピー（`tools/build` により `main.wasm` と同じツールチェーンから生成される）
-- ビルド成果物(`web/main.wasm`, `web/wasm_exec.js`, `web/manual.html`)はコミットしない。
+- ビルド成果物(`web/main.wasm`, `web/wasm_exec.js`, `web/manual.*.html`)はコミットしない。
 
 ## 7. Issue
 

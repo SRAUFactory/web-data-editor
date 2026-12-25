@@ -10,9 +10,20 @@ import (
 	"unicode"
 )
 
+type manualLangMeta struct {
+	htmlLang string
+	title    string
+}
+
+var supportedLangs = map[string]manualLangMeta{
+	"en": {htmlLang: "en", title: "Manual - Web Data Editor"},
+	"ja": {htmlLang: "ja", title: "マニュアル - Web Data Editor"},
+}
+
 func main() {
 	inPath := flag.String("in", filepath.Join("docs", "manual", "README.md"), "input markdown file")
-	outPath := flag.String("out", filepath.Join("web", "manual.html"), "output HTML file")
+	outPath := flag.String("out", filepath.Join("web", "manual.en.html"), "output HTML file")
+	lang := flag.String("lang", "en", "manual language (en or ja)")
 	flag.Parse()
 
 	src, err := os.ReadFile(*inPath)
@@ -21,7 +32,11 @@ func main() {
 		os.Exit(1)
 	}
 
-	htmlDoc := buildFullHTML(string(src))
+	htmlDoc, err := buildFullHTML(string(src), *lang)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "%v\n", err)
+		os.Exit(1)
+	}
 
 	if err := os.MkdirAll(filepath.Dir(*outPath), 0o755); err != nil {
 		fmt.Fprintf(os.Stderr, "failed to create output dir: %v\n", err)
@@ -31,17 +46,21 @@ func main() {
 		fmt.Fprintf(os.Stderr, "failed to write %s: %v\n", *outPath, err)
 		os.Exit(1)
 	}
-	fmt.Printf("Generated %s from %s\n", *outPath, *inPath)
+	fmt.Printf("Generated %s from %s (lang=%s)\n", *outPath, *inPath, *lang)
 }
 
-func buildFullHTML(md string) string {
+func buildFullHTML(md string, lang string) (string, error) {
+	meta, ok := supportedLangs[lang]
+	if !ok {
+		return "", fmt.Errorf("unsupported manual language: %q (supported: en, ja)", lang)
+	}
 	body := markdownToHTML(md)
 	return fmt.Sprintf(`<!DOCTYPE html>
-<html lang="ja">
+<html lang="%s">
 <head>
 	<meta charset="UTF-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-	<title>マニュアル - Web Data Editor</title>
+	<title>%s</title>
 	<style>
 		body {
 			margin: 0;
@@ -85,7 +104,7 @@ func buildFullHTML(md string) string {
 %s
 </body>
 </html>
-`, body)
+`, meta.htmlLang, html.EscapeString(meta.title), body), nil
 }
 
 // formatInline escapes HTML and converts backtick inline code spans to <code>...</code>.

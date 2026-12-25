@@ -73,9 +73,14 @@ func TestGenerateManualFromFixture(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to read %s: %v", inPath, err)
 	}
-	doc := buildFullHTML(string(data))
+	doc, err := buildFullHTML(string(data), "en")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	for _, want := range []string{
 		"<!DOCTYPE html>",
+		`<html lang="en">`,
+		"<title>Manual - Web Data Editor</title>",
 		"<h1>web-data-editor</h1>",
 		"<h2>feature</h2>",
 		"<code>新規作成</code>",
@@ -84,5 +89,54 @@ func TestGenerateManualFromFixture(t *testing.T) {
 		if !strings.Contains(doc, want) {
 			t.Errorf("generated manual HTML missing %q", want)
 		}
+	}
+}
+
+func TestBuildFullHTML_Languages(t *testing.T) {
+	tests := []struct {
+		name      string
+		lang      string
+		wantLang  string
+		wantTitle string
+		wantErr   bool
+	}{
+		{
+			name:      "english",
+			lang:      "en",
+			wantLang:  `<html lang="en">`,
+			wantTitle: "<title>Manual - Web Data Editor</title>",
+		},
+		{
+			name:      "japanese",
+			lang:      "ja",
+			wantLang:  `<html lang="ja">`,
+			wantTitle: "<title>マニュアル - Web Data Editor</title>",
+		},
+		{
+			name:    "unsupported language",
+			lang:    "fr",
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := buildFullHTML("# Test", tt.lang)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatalf("expected error for lang %q, got nil", tt.lang)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if !strings.Contains(got, tt.wantLang) {
+				t.Errorf("expected output to contain %q", tt.wantLang)
+			}
+			if !strings.Contains(got, tt.wantTitle) {
+				t.Errorf("expected output to contain %q", tt.wantTitle)
+			}
+		})
 	}
 }

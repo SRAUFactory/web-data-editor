@@ -71,9 +71,9 @@ func TestVerifyArtifacts(t *testing.T) {
 		files := map[string][]byte{
 			"index.html":   []byte("<html></html>"),
 			"styles.css":   []byte("body {}"),
-			"js/app.js":    []byte("console.log(1);"),
-			"manual.html":  []byte("<h1>Manual</h1>"),
-			"main.wasm":    {0x00, 'a', 's', 'm', 0x01, 0x00, 0x00, 0x00},
+			"js/app.js":      []byte("console.log(1);"),
+			"manual.en.html": []byte("<h1>Manual</h1>"),
+			"main.wasm":      {0x00, 'a', 's', 'm', 0x01, 0x00, 0x00, 0x00},
 			"wasm_exec.js": []byte("// go wasm"),
 		}
 		for rel, content := range files {
@@ -97,12 +97,12 @@ func TestVerifyArtifacts(t *testing.T) {
 
 	t.Run("missing file", func(t *testing.T) {
 		dir := createValidDir(t)
-		if err := os.Remove(filepath.Join(dir, "manual.html")); err != nil {
+		if err := os.Remove(filepath.Join(dir, "manual.en.html")); err != nil {
 			t.Fatal(err)
 		}
 		err := verifyArtifacts(dir)
-		if err == nil || !strings.Contains(err.Error(), "manual.html") {
-			t.Fatalf("expected error mentioning manual.html, got: %v", err)
+		if err == nil || !strings.Contains(err.Error(), "manual.en.html") {
+			t.Fatalf("expected error mentioning manual.en.html, got: %v", err)
 		}
 	})
 

@@ -73,7 +73,7 @@ go run ./tools/build
 
 ```bash
 # 1. マニュアル HTML の生成
-go run ./tools/gen-manual -out web/manual.html
+go run ./tools/gen-manual -lang en -in docs/manual/README.md -out web/manual.en.html
 
 # 2. WASM バイナリのビルド
 GOOS=js GOARCH=wasm go build -trimpath "-ldflags=-s -w" -o web/main.wasm ./cmd/wasm
@@ -107,7 +107,7 @@ GitHub Actions を通じて `master` ブランチへのプッシュ時に自動�
 
 1. **Build**:
    - Go 環境のセットアップ
-   - `go run ./tools/build` による `web/` 配信物一式の生成（`manual.html`、`main.wasm`、`wasm_exec.js`）および検証
+   - `go run ./tools/build` による `web/` 配信物一式の生成（`manual.en.html`、`main.wasm`、`wasm_exec.js`）および検証
 2. **Deploy**:
    - `actions/upload-pages-artifact` により `web/` をアップロード
    - `actions/deploy-pages` により GitHub Pages へ配信
