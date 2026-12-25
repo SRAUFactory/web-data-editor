@@ -181,11 +181,19 @@ h1 {
 	gap: 0.5rem;
 	margin-bottom: 0.75rem;
 	justify-content: flex-end;
+	align-items: center;
 }
 
 .manual-lang-btn {
-	padding: 0.3rem 0.8rem;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 88px;
+	height: 32px;
+	padding: 0 0.8rem;
 	font-size: 0.9rem;
+	line-height: 1;
+	white-space: nowrap;
 	border: 1px solid #1e4a99;
 	border-radius: 4px;
 	background: #ffffff;
