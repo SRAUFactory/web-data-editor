@@ -1,0 +1,104 @@
+name: Release
+
+on:
+  workflow_run:
+    workflows:
+      - Deploy to GitHub Pages
+    types:
+      - completed
+    branches:
+      - master
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "リリースするタグ (例: v3.0.3)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'master' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.event.workflow_run.head_sha }}
+          fetch-tags: true
+
+      - name: Resolve release tag
+        id: resolve_tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT_NAME: ${{ github.event_name }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            TAG="${INPUT_TAG}"
+          else
+            TAG="$(git tag --points-at HEAD --list 'v*' --sort=-v:refname | head -n 1)"
+          fi
+
+          if [ -z "${TAG}" ]; then
+            echo "No v* tag found at HEAD. Skipping release."
+            echo "should_release=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "Release ${TAG} already exists. Skipping release."
+            echo "should_release=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          echo "Resolved release tag: ${TAG}"
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+          echo "should_release=true" >> "${GITHUB_OUTPUT}"
+
+      - name: Setup Go
+        if: steps.resolve_tag.outputs.should_release == 'true'
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false # 外部依存なし (go.sum 無し) のためキャッシュ無効
+
+      - name: Build distribution
+        if: steps.resolve_tag.outputs.should_release == 'true'
+        run: go run ./tools/build
+
+      - name: Check no innerHTML in web/
+        if: steps.resolve_tag.outputs.should_release == 'true'
+        run: |
+          if grep -rn "innerHTML" web/; then
+            echo "Error: innerHTML is forbidden in web/"
+            exit 1
+          fi
+
+      - name: Package release artifacts
+        if: steps.resolve_tag.outputs.should_release == 'true'
+        env:
+          TAG: ${{ steps.resolve_tag.outputs.tag }}
+        run: |
+          mkdir -p dist
+          ARCHIVE_NAME="web-data-editor_${TAG}.tar.gz"
+          tar -czf "dist/${ARCHIVE_NAME}" web README.md
+          cd dist
+          sha256sum "${ARCHIVE_NAME}" > checksums.txt
+          cat checksums.txt
+
+      - name: Create GitHub Release
+        if: steps.resolve_tag.outputs.should_release == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.resolve_tag.outputs.tag }}
+        run: |
+          gh release create "${TAG}" dist/* \
+            --title "Release ${TAG}" \
+            --generate-notes \
+            --verify-tag
